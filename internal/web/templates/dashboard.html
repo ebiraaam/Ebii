@@ -1,0 +1,43 @@
+{{define "content"}}
+<div class="page-heading">
+  <div><span class="eyebrow">نمای کلی سرور</span><h1>مدیریت دسترسی‌ها</h1><p>کاربران و وضعیت دسترسی‌های ثبت‌شده را از یک جا ببینید.</p></div>
+  <a class="button primary" href="/users/new"><span class="button-plus">＋</span> کاربر جدید</a>
+</div>
+<div class="status-banner">
+  <span class="status-pulse"></span>
+  <div><strong>پنل مدیریتی آماده است</strong><span>اتصال واقعی SSH و VPN در این نسخه هنوز فعال نشده است.</span></div>
+  <span class="banner-tag">حالت مدیریت</span>
+</div>
+<section class="stat-grid" aria-label="آمار کاربران">
+  <article class="stat-card"><span class="stat-label">کل کاربران</span><strong>{{.Total}}</strong><small>رکورد ثبت‌شده</small><span class="stat-symbol">◎</span></article>
+  <article class="stat-card"><span class="stat-label">حساب‌های بدون تعلیق</span><strong>{{.Active}}</strong><small>وضعیت زمانی بررسی می‌شود</small><span class="stat-symbol green">✓</span></article>
+  <article class="stat-card"><span class="stat-label">درخواست دسترسی SSH</span><strong>{{.SSHAccess}}</strong><small>اتصال backend غیرفعال</small><span class="stat-symbol blue">⌘</span></article>
+  <article class="stat-card"><span class="stat-label">درخواست VPN / Proxy</span><strong>{{.VPNAccess}}</strong><small>اتصال backend غیرفعال</small><span class="stat-symbol amber">⌁</span></article>
+</section>
+<section class="panel-card users-panel">
+  <div class="panel-head"><div><h2>کاربران</h2><p>ساخت دستی، تغییر وضعیت و حذف رکوردها</p></div><span class="counter">{{.Total}} حساب</span></div>
+  {{if .Users}}
+  <div class="table-scroll"><table>
+    <thead><tr><th>شناسه / نام</th><th>دسترسی‌ها</th><th>سهمیه</th><th>انقضا</th><th>وضعیت رکورد</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {{range .Users}}
+      <tr>
+        <td><div class="user-cell"><span class="user-avatar">{{printf "%.1s" .Label}}</span><span><strong>{{.Label}}</strong><small dir="ltr">{{.Username}}</small></span></div></td>
+        <td><div class="chips">{{if .SSHEnabled}}<span class="chip ssh">SSH</span>{{end}}{{if .VPNEnabled}}<span class="chip vpn">VPN</span>{{end}}</div></td>
+        <td>{{if eq .QuotaGB 0}}<span class="muted">بدون سقف</span>{{else}}{{.QuotaGB}} GB{{end}}</td>
+        <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="muted">بدون تاریخ</span>{{end}}</td>
+        <td>{{if .Suspended}}<span class="state suspended"><i></i>تعلیق‌شده</span>{{else if .IsExpired}}<span class="state expired"><i></i>منقضی</span>{{else}}<span class="state pending"><i></i>ثبت‌شده / اتصال غیرفعال</span>{{end}}</td>
+        <td><div class="row-actions">
+          <form action="/users/{{.ID}}/toggle" method="post"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="small-button" type="submit">{{if .Suspended}}فعال‌سازی{{else}}تعلیق{{end}}</button></form>
+          <form action="/users/{{.ID}}/delete" method="post" data-confirm="رکورد این کاربر حذف شود؟"><input type="hidden" name="csrf" value="{{$.CSRF}}"><button class="small-button danger" type="submit">حذف</button></form>
+        </div></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table></div>
+  <div class="table-foot"><span>دادهٔ نمایش‌داده‌شده از پایگاه‌دادهٔ محلی خوانده می‌شود.</span><span>حجم مصرف واقعی تا اتصال backend قابل‌اندازه‌گیری نیست.</span></div>
+  {{else}}
+  <div class="empty-state"><span class="empty-mark">＋</span><h3>هنوز کاربری نساخته‌اید</h3><p>از ساخت دستی کاربر شروع کنید. این نسخه رکوردها را مدیریت می‌کند و هنوز حساب اتصال واقعی صادر نمی‌کند.</p><a class="button secondary" href="/users/new">ساخت اولین کاربر</a></div>
+  {{end}}
+</section>
+{{end}}

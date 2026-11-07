@@ -1,0 +1,6 @@
+# Replace panel.example.com with a domain whose DNS A/AAAA record points to this server.
+# Caddy obtains and renews the TLS certificate automatically when ports 80/443 are reachable.
+panel.example.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8080
+}

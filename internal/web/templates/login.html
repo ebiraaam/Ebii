@@ -1,0 +1,20 @@
+{{define "content"}}
+<section class="auth-wrap">
+  <div class="auth-note">
+    <span class="eyebrow">دسترسی مدیر</span>
+    <h1>ورود به پنل</h1>
+    <p>برای مدیریت حساب‌ها وارد شوید. ثبت‌نام عمومی کاربران غیرفعال است.</p>
+    <div class="auth-rule"><span class="brand-mark small" aria-hidden="true"><i></i><i></i><i></i></span><span>دسترسی مدیریتی جدا از حساب‌های تونل کاربران نگه داشته می‌شود.</span></div>
+  </div>
+  <form class="auth-card" action="/login" method="post" autocomplete="on">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="card-kicker">حساب مدیر</div>
+    <label for="username">نام کاربری</label>
+    <input id="username" name="username" type="text" autocomplete="username" required maxlength="32" autofocus>
+    <label for="password">رمز عبور</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128">
+    <button class="button primary full" type="submit">ورود امن <span>←</span></button>
+    <p class="form-footnote">نشست ورود حداکثر ۱۲ ساعت اعتبار دارد.</p>
+  </form>
+</section>
+{{end}}

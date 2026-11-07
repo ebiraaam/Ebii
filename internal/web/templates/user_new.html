@@ -1,0 +1,33 @@
+{{define "content"}}
+<div class="page-heading compact-heading">
+  <div><span class="eyebrow">مدیریت کاربران</span><h1>ثبت کاربر جدید</h1><p>اطلاعات کاربر و دسترسی‌های موردنیاز را وارد کنید.</p></div>
+  <a class="button secondary" href="/">بازگشت به فهرست</a>
+</div>
+<div class="form-layout">
+  <form class="panel-card user-form" action="/users" method="post" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="section-title"><span class="step-number">۱</span><div><h2>مشخصات حساب</h2><p>شناسه باید یکتا باشد و فقط با حروف لاتین وارد شود.</p></div></div>
+    <div class="field-grid">
+      <div class="field"><label for="label">نام نمایشی</label><input id="label" name="label" type="text" required maxlength="80" placeholder="مثلاً کاربر مهمان"></div>
+      <div class="field"><label for="username">شناسه کاربر</label><input id="username" name="username" type="text" required minlength="3" maxlength="32" pattern="[a-z][a-z0-9_-]{2,31}" dir="ltr" placeholder="user_001"><small>۳ تا ۳۲ نویسه؛ حروف کوچک، عدد، _ یا -</small></div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title"><span class="step-number">۲</span><div><h2>نوع دسترسی</h2><p>در نسخهٔ فعلی این گزینه‌ها فقط در رکورد مدیریتی ذخیره می‌شوند.</p></div></div>
+    <div class="access-options">
+      <label class="access-option"><input type="checkbox" name="ssh_enabled"><span class="custom-check"></span><span class="access-copy"><strong>SSH تونلی</strong><small>درخواست دسترسی SSH محدودشده</small></span><span class="chip ssh">SSH</span></label>
+      <label class="access-option"><input type="checkbox" name="vpn_enabled"><span class="custom-check"></span><span class="access-copy"><strong>VPN / Proxy</strong><small>درخواست دسترسی VPN</small></span><span class="chip vpn">VPN</span></label>
+    </div>
+    <div class="warning-inline"><strong>اتصال عملیاتی هنوز فعال نیست.</strong><span>ساخت این رکورد به‌تنهایی حساب SSH یا کلید VPN ایجاد نمی‌کند.</span></div>
+
+    <div class="divider"></div>
+    <div class="section-title"><span class="step-number">۳</span><div><h2>محدودیت‌ها</h2><p>مقادیر ثبت‌شده تا اتصال backend برای اعمال خودکار استفاده نمی‌شوند.</p></div></div>
+    <div class="field-grid">
+      <div class="field"><label for="quota_gb">سقف مصرف (GB)</label><input id="quota_gb" name="quota_gb" type="number" min="0" max="1000000" value="0" required><small>صفر یعنی بدون سقف ثبت‌شده</small></div>
+      <div class="field"><label for="expires_at">تاریخ انقضا</label><input id="expires_at" name="expires_at" type="date"><small>خالی بماند: تاریخ انقضا ثبت نمی‌شود</small></div>
+    </div>
+    <div class="form-actions"><a class="button secondary" href="/">انصراف</a><button class="button primary" type="submit">ثبت رکورد کاربر <span>←</span></button></div>
+  </form>
+  <aside class="side-help"><span class="help-icon">i</span><h3>درباره نسخهٔ فعلی</h3><p>این نسخه، ورود مدیر و ثبت رکوردهای کاربر را پیاده می‌کند. صدور پیکربندی SSH/VPN و اعمال سهمیه به اتصال به سرویس واقعی نیاز دارد و در این محیط فعال نشده است.</p><div class="help-sep"></div><strong>داده‌ها</strong><span>روی پایگاه‌دادهٔ SQLite محلی ذخیره می‌شوند.</span></aside>
+</div>
+{{end}}

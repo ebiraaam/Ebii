@@ -1,0 +1,24 @@
+{{define "content"}}
+<section class="auth-wrap setup-wrap">
+  <div class="auth-note">
+    <span class="eyebrow">راه‌اندازی یک‌باره</span>
+    <h1>ساخت حساب مدیر</h1>
+    <p>توکن راه‌اندازی را از فایل bootstrap-token روی سرور بخوانید. پس از ساخت مدیر، این مسیر بسته می‌شود.</p>
+    <div class="security-note"><strong>نکتهٔ امنیتی</strong><span>این صفحه را فقط از طریق HTTPS باز کنید و توکن را با دیگران به اشتراک نگذارید.</span></div>
+  </div>
+  <form class="auth-card setup-card" action="/setup" method="post" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{.CSRF}}">
+    <div class="card-kicker">راه‌اندازی اولیه</div>
+    <label for="bootstrap">توکن یک‌بارمصرف</label>
+    <input id="bootstrap" name="bootstrap" type="password" autocomplete="off" required>
+    <label for="username">نام کاربری مدیر</label>
+    <input id="username" name="username" type="text" autocomplete="username" required minlength="3" maxlength="32">
+    <label for="password">رمز عبور مدیر</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+    <label for="confirm">تکرار رمز عبور</label>
+    <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="128">
+    <button class="button primary full" type="submit">ساخت حساب مدیر <span>←</span></button>
+    <p class="form-footnote">حداقل طول رمز عبور ۱۲ نویسه است.</p>
+  </form>
+</section>
+{{end}}

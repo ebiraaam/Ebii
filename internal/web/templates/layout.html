@@ -1,0 +1,59 @@
+{{define "layout"}}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{{.Title}} · راهبر</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/" aria-label="صفحه اصلی راهبر">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span><strong>راهبر</strong><small>پنل دسترسی خصوصی</small></span>
+      </a>
+      <div class="side-caption">مدیریت</div>
+      <nav class="side-nav" aria-label="ناوبری اصلی">
+        <a class="nav-link {{if eq .Title "نمای کلی"}}selected{{end}}" href="/">
+          <span class="nav-icon">◫</span><span>نمای کلی</span>
+        </a>
+        <a class="nav-link {{if eq .Title "کاربر جدید"}}selected{{end}}" href="/users/new">
+          <span class="nav-icon">＋</span><span>افزودن کاربر</span>
+        </a>
+      </nav>
+      <div class="sidebar-bottom">
+        <span class="sidebar-dot"></span>
+        <span><b>محلی و خودمیزبان</b><small>داده‌ها روی همین سرور می‌مانند</small></span>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>پنل</span><b>/</b><strong>{{.Title}}</strong></div>
+        {{if .AdminName}}
+        <div class="admin-menu">
+          <span class="admin-avatar">م</span>
+          <span class="admin-name">{{.AdminName}}</span>
+          <form action="/logout" method="post" class="logout-form">
+            <input type="hidden" name="csrf" value="{{.CSRF}}">
+            <button class="text-button" type="submit">خروج</button>
+          </form>
+        </div>
+        {{end}}
+      </header>
+
+      <section class="page-content">
+        {{if .Notice}}<div class="notice" role="status"><span>✓</span>{{.Notice}}</div>{{end}}
+        {{if .Error}}<div class="alert" role="alert"><span>!</span>{{.Error}}</div>{{end}}
+        {{template "content" .}}
+      </section>
+      <footer class="footer"><span>راهبر · نسخهٔ اولیه</span><span>مدیریت امن، بدون ادعای پنهان‌ماندن IP</span></footer>
+    </main>
+  </div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
+{{end}}
