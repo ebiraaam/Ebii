@@ -18,6 +18,13 @@
       <label class="access-option"><input type="checkbox" name="ssh_enabled"><span class="custom-check"></span><span class="access-copy"><strong>SSH تونلی</strong><small>درخواست دسترسی SSH محدودشده</small></span><span class="chip ssh">SSH</span></label>
       <label class="access-option"><input type="checkbox" name="vpn_enabled"><span class="custom-check"></span><span class="access-copy"><strong>VPN / Proxy</strong><small>درخواست دسترسی VPN</small></span><span class="chip vpn">VPN</span></label>
     </div>
+    <div class="protocol-select">
+      <strong>Transportهای VPN با REALITY</strong>
+      <span>برای دسترسی VPN یکی یا هر دو را انتخاب کنید؛ TCP/RAW به‌صورت پیش‌فرض انتخاب شده است.</span>
+      <label><input type="checkbox" name="vpn_reality_tcp" checked> VLESS + REALITY + TCP/RAW</label>
+      <label><input type="checkbox" name="vpn_reality_grpc"> VLESS + REALITY + gRPC</label>
+      <small>gRPC مبتنی بر HTTP/2 است و مستند Xray دربارهٔ خطر active probing هشدار می‌دهد. این نسخه فقط انتخاب را ذخیره می‌کند و اتصال نمی‌سازد.</small>
+    </div>
     <div class="warning-inline"><strong>اتصال عملیاتی هنوز فعال نیست.</strong><span>ساخت این رکورد به‌تنهایی حساب SSH یا کلید VPN ایجاد نمی‌کند.</span></div>
 
     <div class="divider"></div>

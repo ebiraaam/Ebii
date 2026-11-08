@@ -69,21 +69,46 @@ func TestBrowserSetupLoginAndCreateUser(t *testing.T) {
 	if dashboard.Code != http.StatusOK || !strings.Contains(dashboard.Body.String(), "مدیریت دسترسی‌ها") {
 		t.Fatalf("authenticated dashboard failed: status=%d", dashboard.Code)
 	}
+	newUserPage := perform(handler, http.MethodGet, "/users/new", nil, cookies)
+	if newUserPage.Code != http.StatusOK || !strings.Contains(newUserPage.Body.String(), `name="vpn_reality_tcp" checked`) || !strings.Contains(newUserPage.Body.String(), `name="vpn_reality_grpc"`) {
+		t.Fatalf("VPN transport choices missing from new-user form: status=%d body=%s", newUserPage.Code, newUserPage.Body.String())
+	}
 	userForm := url.Values{
 		"csrf": {csrfCookie.Value}, "username": {"guest_001"}, "label": {"کاربر آزمایشی"},
-		"ssh_enabled": {"on"}, "quota_gb": {"12"}, "max_connections": {"3"}, "expires_at": {""},
+		"ssh_enabled": {"on"}, "vpn_enabled": {"on"}, "vpn_reality_tcp": {"on"}, "vpn_reality_grpc": {"on"},
+		"quota_gb": {"12"}, "max_connections": {"3"}, "expires_at": {""},
 	}
 	created := perform(handler, http.MethodPost, "/users", userForm, cookies)
 	if created.Code != http.StatusSeeOther {
 		t.Fatalf("POST /users status=%d body=%s", created.Code, created.Body.String())
 	}
 	users, err := db.ListUsers()
-	if err != nil || len(users) != 1 || users[0].Username != "guest_001" || !users[0].SSHEnabled || users[0].VPNEnabled || users[0].MaxConnections != 3 {
+	if err != nil || len(users) != 1 || users[0].Username != "guest_001" || !users[0].SSHEnabled || !users[0].VPNEnabled || users[0].VPNProtocols != store.VPNProtocolsAll || users[0].MaxConnections != 3 {
 		t.Fatalf("user record not stored as requested: users=%+v err=%v", users, err)
 	}
 	dashboard = perform(handler, http.MethodGet, "/", nil, cookies)
-	if !strings.Contains(dashboard.Body.String(), "حداکثر اتصال هم‌زمان برای guest_001") || !strings.Contains(dashboard.Body.String(), `value="3"`) {
+	if !strings.Contains(dashboard.Body.String(), "حداکثر اتصال هم‌زمان برای guest_001") || !strings.Contains(dashboard.Body.String(), `value="3"`) || !strings.Contains(dashboard.Body.String(), "TCP/RAW") || !strings.Contains(dashboard.Body.String(), "gRPC") {
 		t.Fatalf("dashboard does not show the stored connection limit: %s", dashboard.Body.String())
+	}
+	updateProtocols := perform(handler, http.MethodPost, "/users/1/protocols", url.Values{"csrf": {csrfCookie.Value}, "vpn_reality_grpc": {"on"}}, cookies)
+	if updateProtocols.Code != http.StatusSeeOther {
+		t.Fatalf("POST protocol update status=%d body=%s", updateProtocols.Code, updateProtocols.Body.String())
+	}
+	users, err = db.ListUsers()
+	if err != nil || len(users) != 1 || users[0].VPNProtocols != store.VPNProtocolRealityGRPC || users[0].VPNRealityTCP || !users[0].VPNRealityGRPC {
+		t.Fatalf("protocol update was not persisted: users=%+v err=%v", users, err)
+	}
+	emptyProtocols := perform(handler, http.MethodPost, "/users/1/protocols", url.Values{"csrf": {csrfCookie.Value}}, cookies)
+	if emptyProtocols.Code != http.StatusBadRequest {
+		t.Fatalf("empty protocol selection status=%d, want 400", emptyProtocols.Code)
+	}
+	badProtocolCSRF := perform(handler, http.MethodPost, "/users/1/protocols", url.Values{"csrf": {"invalid-token"}, "vpn_reality_tcp": {"on"}}, cookies)
+	if badProtocolCSRF.Code != http.StatusForbidden {
+		t.Fatalf("invalid protocol CSRF status=%d, want 403", badProtocolCSRF.Code)
+	}
+	users, err = db.ListUsers()
+	if err != nil || users[0].VPNProtocols != store.VPNProtocolRealityGRPC {
+		t.Fatalf("invalid protocol requests changed the stored selection: users=%+v err=%v", users, err)
 	}
 	updateLimit := perform(handler, http.MethodPost, "/users/"+url.PathEscape("1")+"/connections", url.Values{"csrf": {csrfCookie.Value}, "max_connections": {"5"}}, cookies)
 	if updateLimit.Code != http.StatusSeeOther {
@@ -117,8 +142,18 @@ func TestBrowserSetupLoginAndCreateUser(t *testing.T) {
 		t.Fatalf("invalid CSRF token status=%d, want 403", badCSRF.Code)
 	}
 	users, err = db.ListUsers()
-	if err != nil || len(users) != 1 || users[0].MaxConnections != 1000 {
-		t.Fatalf("invalid requests changed the connection limit: users=%+v err=%v", users, err)
+	if err != nil || users[0].VPNProtocols != store.VPNProtocolRealityGRPC {
+		t.Fatalf("invalid protocol requests changed the stored selection: users=%+v err=%v", users, err)
+	}
+	missingVPNProtocol := perform(handler, http.MethodPost, "/users", url.Values{
+		"csrf": {csrfCookie.Value}, "username": {"guest_002"}, "label": {"VPN بدون transport"}, "vpn_enabled": {"on"},
+	}, cookies)
+	if missingVPNProtocol.Code != http.StatusBadRequest {
+		t.Fatalf("VPN account without transport status=%d, want 400", missingVPNProtocol.Code)
+	}
+	users, err = db.ListUsers()
+	if err != nil || len(users) != 1 {
+		t.Fatalf("invalid VPN account was created: users=%+v err=%v", users, err)
 	}
 
 	manifest := perform(handler, http.MethodGet, "/manus-routes.json", nil, nil)

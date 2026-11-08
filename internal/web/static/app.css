@@ -579,6 +579,25 @@ tbody tr:last-child td {
   gap: 5px;
   margin: 0 0 4px;
 }
+.protocol-form {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 4px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.protocol-form label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.protocol-form input,
+.protocol-select input {
+  accent-color: var(--teal);
+}
+.protocol-form .small-button {
+  justify-self: start;
+}
 .small-number-input {
   width: 58px;
   height: 29px;
@@ -768,6 +787,30 @@ tbody tr:last-child td {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 11px;
+}
+.protocol-select {
+  display: grid;
+  gap: 8px;
+  margin-top: 13px;
+  padding: 12px 13px;
+  border: 1px solid #e3e8e6;
+  border-radius: 8px;
+  background: #fbfcfb;
+  color: #596b70;
+  font-size: 10px;
+}
+.protocol-select strong {
+  color: #344a52;
+  font-size: 11px;
+}
+.protocol-select label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.protocol-select small {
+  color: #9b6b45;
+  line-height: 1.8;
 }
 .access-option {
   position: relative;

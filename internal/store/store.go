@@ -19,6 +19,12 @@ const (
 	MaxAllowedConnections = 1000
 )
 
+const (
+	VPNProtocolRealityTCP = 1 << iota
+	VPNProtocolRealityGRPC
+	VPNProtocolsAll = VPNProtocolRealityTCP | VPNProtocolRealityGRPC
+)
+
 // Store owns the local SQLite database used by the self-hosted panel.
 type Store struct {
 	db *sql.DB
@@ -30,6 +36,9 @@ type User struct {
 	Label          string
 	SSHEnabled     bool
 	VPNEnabled     bool
+	VPNProtocols   int
+	VPNRealityTCP  bool
+	VPNRealityGRPC bool
 	QuotaGB        int64
 	MaxConnections int
 	ExpiresAt      *time.Time
@@ -103,6 +112,7 @@ CREATE TABLE IF NOT EXISTS users (
   label TEXT NOT NULL,
 	ssh_enabled INTEGER NOT NULL DEFAULT 0,
 	vpn_enabled INTEGER NOT NULL DEFAULT 0,
+	vpn_protocols INTEGER NOT NULL DEFAULT 1 CHECK(vpn_protocols BETWEEN 0 AND 3),
 	quota_gb INTEGER NOT NULL DEFAULT 0,
 	max_connections INTEGER NOT NULL DEFAULT 1 CHECK(max_connections BETWEEN 1 AND 1000),
 	expires_at INTEGER,
@@ -122,6 +132,18 @@ CREATE INDEX IF NOT EXISTS users_created_at_idx ON users(created_at DESC);
 		if _, err := db.Exec(`ALTER TABLE users ADD COLUMN max_connections INTEGER NOT NULL DEFAULT 1 CHECK(max_connections BETWEEN 1 AND 1000)`); err != nil {
 			return fmt.Errorf("add max_connections column: %w", err)
 		}
+	}
+	var hasVPNProtocols int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('users') WHERE name='vpn_protocols'`).Scan(&hasVPNProtocols); err != nil {
+		return fmt.Errorf("inspect VPN protocol schema: %w", err)
+	}
+	if hasVPNProtocols == 0 {
+		if _, err := db.Exec(`ALTER TABLE users ADD COLUMN vpn_protocols INTEGER NOT NULL DEFAULT 1 CHECK(vpn_protocols BETWEEN 0 AND 3)`); err != nil {
+			return fmt.Errorf("add vpn_protocols column: %w", err)
+		}
+	}
+	if _, err := db.Exec(`UPDATE users SET vpn_protocols=0 WHERE vpn_enabled=0`); err != nil {
+		return fmt.Errorf("normalize VPN protocol selections: %w", err)
 	}
 	return nil
 }
@@ -192,6 +214,14 @@ func (s *Store) DeleteSession(hash string) error {
 }
 
 func (s *Store) CreateUser(u User) (int64, error) {
+	if !u.VPNEnabled {
+		u.VPNProtocols = 0
+	} else if u.VPNProtocols == 0 {
+		u.VPNProtocols = VPNProtocolRealityTCP
+	}
+	if u.VPNEnabled && (u.VPNProtocols < 1 || u.VPNProtocols&^VPNProtocolsAll != 0) {
+		return 0, errors.New("at least one supported VPN protocol must be selected")
+	}
 	if u.MaxConnections == 0 {
 		u.MaxConnections = DefaultMaxConnections
 	}
@@ -202,7 +232,7 @@ func (s *Store) CreateUser(u User) (int64, error) {
 	if u.ExpiresAt != nil {
 		expiry = u.ExpiresAt.Unix()
 	}
-	result, err := s.db.Exec(`INSERT INTO users(username,label,ssh_enabled,vpn_enabled,quota_gb,max_connections,expires_at,suspended,created_at) VALUES(?,?,?,?,?,?,?,?,?)`, u.Username, u.Label, boolInt(u.SSHEnabled), boolInt(u.VPNEnabled), u.QuotaGB, u.MaxConnections, expiry, boolInt(u.Suspended), time.Now().Unix())
+	result, err := s.db.Exec(`INSERT INTO users(username,label,ssh_enabled,vpn_enabled,vpn_protocols,quota_gb,max_connections,expires_at,suspended,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)`, u.Username, u.Label, boolInt(u.SSHEnabled), boolInt(u.VPNEnabled), u.VPNProtocols, u.QuotaGB, u.MaxConnections, expiry, boolInt(u.Suspended), time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -210,7 +240,7 @@ func (s *Store) CreateUser(u User) (int64, error) {
 }
 
 func (s *Store) ListUsers() ([]User, error) {
-	rows, err := s.db.Query(`SELECT id,username,label,ssh_enabled,vpn_enabled,quota_gb,max_connections,expires_at,suspended,created_at FROM users ORDER BY created_at DESC,id DESC`)
+	rows, err := s.db.Query(`SELECT id,username,label,ssh_enabled,vpn_enabled,vpn_protocols,quota_gb,max_connections,expires_at,suspended,created_at FROM users ORDER BY created_at DESC,id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -219,12 +249,16 @@ func (s *Store) ListUsers() ([]User, error) {
 	for rows.Next() {
 		var u User
 		var ssh, vpn, suspended int
+		var vpnProtocols int
 		var expiry sql.NullInt64
 		var created int64
-		if err := rows.Scan(&u.ID, &u.Username, &u.Label, &ssh, &vpn, &u.QuotaGB, &u.MaxConnections, &expiry, &suspended, &created); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.Label, &ssh, &vpn, &vpnProtocols, &u.QuotaGB, &u.MaxConnections, &expiry, &suspended, &created); err != nil {
 			return nil, err
 		}
 		u.SSHEnabled, u.VPNEnabled, u.Suspended = ssh != 0, vpn != 0, suspended != 0
+		u.VPNProtocols = vpnProtocols
+		u.VPNRealityTCP = vpnProtocols&VPNProtocolRealityTCP != 0
+		u.VPNRealityGRPC = vpnProtocols&VPNProtocolRealityGRPC != 0
 		u.CreatedAt = time.Unix(created, 0)
 		if expiry.Valid {
 			t := time.Unix(expiry.Int64, 0)
@@ -237,6 +271,24 @@ func (s *Store) ListUsers() ([]User, error) {
 
 func (s *Store) SetSuspended(id int64, suspended bool) error {
 	result, err := s.db.Exec(`UPDATE users SET suspended=? WHERE id=?`, boolInt(suspended), id)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) UpdateVPNProtocols(id int64, protocols int) error {
+	if protocols < 1 || protocols&^VPNProtocolsAll != 0 {
+		return errors.New("at least one supported VPN protocol must be selected")
+	}
+	result, err := s.db.Exec(`UPDATE users SET vpn_protocols=? WHERE id=? AND vpn_enabled=1`, protocols, id)
 	if err != nil {
 		return err
 	}

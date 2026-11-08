@@ -201,6 +201,8 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 		data.Notice = "وضعیت رکورد کاربر به‌روزرسانی شد."
 	case "connections":
 		data.Notice = "حداکثر اتصال هم‌زمان این حساب به‌روزرسانی شد؛ تا فعال‌شدن backend این مقدار اعمال نمی‌شود."
+	case "protocols":
+		data.Notice = "گزینه‌های VPN به‌روزرسانی شدند؛ تا فعال‌شدن backend فقط در پنل ذخیره می‌شوند."
 	}
 	for _, u := range users {
 		if !u.Suspended && (u.ExpiresAt == nil || u.ExpiresAt.After(time.Now())) {
@@ -237,6 +239,13 @@ func (a *App) createUser(w http.ResponseWriter, r *http.Request) {
 	label := strings.TrimSpace(r.FormValue("label"))
 	sshEnabled := r.FormValue("ssh_enabled") == "on"
 	vpnEnabled := r.FormValue("vpn_enabled") == "on"
+	vpnProtocols := selectedVPNProtocols(r)
+	if !vpnEnabled {
+		vpnProtocols = 0
+	} else if vpnProtocols == 0 {
+		a.render(w, http.StatusBadRequest, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "برای دسترسی VPN دست‌کم یکی از گزینه‌های REALITY TCP/RAW یا gRPC را انتخاب کنید."})
+		return
+	}
 	quota, err := strconv.ParseInt(strings.TrimSpace(r.FormValue("quota_gb")), 10, 64)
 	if err != nil || quota < 0 || quota > 1_000_000 {
 		a.render(w, http.StatusBadRequest, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "سهمیه باید عددی بین صفر تا یک میلیون گیگابایت باشد."})
@@ -269,7 +278,7 @@ func (a *App) createUser(w http.ResponseWriter, r *http.Request) {
 		end := day.Add(24*time.Hour - time.Second)
 		expiresAt = &end
 	}
-	_, err = a.db.CreateUser(store.User{Username: username, Label: label, SSHEnabled: sshEnabled, VPNEnabled: vpnEnabled, QuotaGB: quota, MaxConnections: maxConnections, ExpiresAt: expiresAt})
+	_, err = a.db.CreateUser(store.User{Username: username, Label: label, SSHEnabled: sshEnabled, VPNEnabled: vpnEnabled, VPNProtocols: vpnProtocols, QuotaGB: quota, MaxConnections: maxConnections, ExpiresAt: expiresAt})
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			a.render(w, http.StatusConflict, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "این شناسه قبلاً ثبت شده است."})
@@ -337,6 +346,43 @@ func (a *App) updateMaxConnections(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/?notice=connections", http.StatusSeeOther)
+}
+
+func selectedVPNProtocols(r *http.Request) int {
+	protocols := 0
+	if r.FormValue("vpn_reality_tcp") == "on" {
+		protocols |= store.VPNProtocolRealityTCP
+	}
+	if r.FormValue("vpn_reality_grpc") == "on" {
+		protocols |= store.VPNProtocolRealityGRPC
+	}
+	return protocols
+}
+
+func (a *App) updateVPNProtocols(w http.ResponseWriter, r *http.Request) {
+	if !a.validCSRF(r) {
+		http.Error(w, "درخواست نامعتبر است", http.StatusForbidden)
+		return
+	}
+	id, ok := parsePositiveID(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	protocols := selectedVPNProtocols(r)
+	if protocols == 0 {
+		http.Error(w, "برای VPN دست‌کم یکی از پروتکل‌های REALITY را انتخاب کنید.", http.StatusBadRequest)
+		return
+	}
+	if err := a.db.UpdateVPNProtocols(id, protocols); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "به‌روزرسانی پروتکل VPN انجام نشد", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/?notice=protocols", http.StatusSeeOther)
 }
 
 func (a *App) deleteUser(w http.ResponseWriter, r *http.Request) {

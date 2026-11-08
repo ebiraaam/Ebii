@@ -12,3 +12,11 @@
 - ویدئوی چینی در YouTube دربارهٔ DPI/active probing کم‌مخاطب و تبلیغاتی است؛ محتوایش صرفاً توضیح ثانویه محسوب می‌شود: https://www.youtube.com/watch?v=-B6jma2IRJE
 
 نتیجهٔ پیاده‌سازی: ماژول رمزنگاری/تونل از صفر اختراع نمی‌شود؛ نسخهٔ فعلی فقط پنل مدیریتی و ثبت محلی کاربر است. تا زمان تست سازگاری روی Ubuntu 22.04 و توافق کلاینت‌ها، ایجاد اتصال عملیاتی SSH/VPN در حالت disabled باقی می‌ماند. رمزنگاری محتوا به معنی پنهان‌بودن IP یا غیرقابل‌شناسایی بودن traffic metadata نیست.
+
+
+## منابع برای انتخاب transportهای REALITY در پنل
+
+- مستند رسمی Xray می‌گوید REALITY در نسخهٔ مستندشده با RAW، XHTTP و gRPC استفاده می‌شود؛ در جدول سازگاری، RAW+REALITY و gRPC+REALITY پشتیبانی‌شده‌اند: https://xtls.github.io/en/config/transports/reality.html و https://xtls.github.io/en/config/transport.html
+- مستند رسمی RAW می‌گوید این نام جایگزین نام مبهم TCP شده و transport جریان TCP را مستقیم درون پروتکل proxy حمل می‌کند؛ بنابراین برچسب پنل «TCP/RAW» هم واژهٔ رایج کاربر را دارد و هم نام فعلی تنظیم Xray را: https://xtls.github.io/en/config/transports/raw.html
+- مستند رسمی gRPC آن را transport مبتنی بر HTTP/2 توصیف می‌کند، خطر active probing را یادآور می‌شود و توصیه می‌کند XHTTP هم بررسی شود. پس رابط gRPC را بدون تضمین پنهان‌کاری نمایش می‌دهد: https://xtls.github.io/en/config/transports/grpc.html
+- این بررسی سازگاری مستندات را تأیید می‌کند؛ نسخهٔ واقعی Xray، تنظیم inbound، ساخت و تحویل config، کلیدها و transport runtime هنوز در این پنل پیاده نشده‌اند.
