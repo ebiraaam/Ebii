@@ -14,21 +14,27 @@ import (
 
 var ErrNotFound = errors.New("record not found")
 
+const (
+	DefaultMaxConnections = 1
+	MaxAllowedConnections = 1000
+)
+
 // Store owns the local SQLite database used by the self-hosted panel.
 type Store struct {
 	db *sql.DB
 }
 
 type User struct {
-	ID         int64
-	Username   string
-	Label      string
-	SSHEnabled bool
-	VPNEnabled bool
-	QuotaGB    int64
-	ExpiresAt  *time.Time
-	Suspended  bool
-	CreatedAt  time.Time
+	ID             int64
+	Username       string
+	Label          string
+	SSHEnabled     bool
+	VPNEnabled     bool
+	QuotaGB        int64
+	MaxConnections int
+	ExpiresAt      *time.Time
+	Suspended      bool
+	CreatedAt      time.Time
 }
 
 type Session struct {
@@ -95,16 +101,29 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE,
   label TEXT NOT NULL,
-  ssh_enabled INTEGER NOT NULL DEFAULT 0,
-  vpn_enabled INTEGER NOT NULL DEFAULT 0,
-  quota_gb INTEGER NOT NULL DEFAULT 0,
-  expires_at INTEGER,
+	ssh_enabled INTEGER NOT NULL DEFAULT 0,
+	vpn_enabled INTEGER NOT NULL DEFAULT 0,
+	quota_gb INTEGER NOT NULL DEFAULT 0,
+	max_connections INTEGER NOT NULL DEFAULT 1 CHECK(max_connections BETWEEN 1 AND 1000),
+	expires_at INTEGER,
   suspended INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS users_created_at_idx ON users(created_at DESC);
 `)
-	return err
+	if err != nil {
+		return err
+	}
+	var hasMaxConnections int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('users') WHERE name='max_connections'`).Scan(&hasMaxConnections); err != nil {
+		return fmt.Errorf("inspect users schema: %w", err)
+	}
+	if hasMaxConnections == 0 {
+		if _, err := db.Exec(`ALTER TABLE users ADD COLUMN max_connections INTEGER NOT NULL DEFAULT 1 CHECK(max_connections BETWEEN 1 AND 1000)`); err != nil {
+			return fmt.Errorf("add max_connections column: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *Store) AdminExists() bool {
@@ -173,11 +192,17 @@ func (s *Store) DeleteSession(hash string) error {
 }
 
 func (s *Store) CreateUser(u User) (int64, error) {
+	if u.MaxConnections == 0 {
+		u.MaxConnections = DefaultMaxConnections
+	}
+	if u.MaxConnections < 1 || u.MaxConnections > MaxAllowedConnections {
+		return 0, fmt.Errorf("max connections must be between 1 and %d", MaxAllowedConnections)
+	}
 	var expiry any
 	if u.ExpiresAt != nil {
 		expiry = u.ExpiresAt.Unix()
 	}
-	result, err := s.db.Exec(`INSERT INTO users(username,label,ssh_enabled,vpn_enabled,quota_gb,expires_at,suspended,created_at) VALUES(?,?,?,?,?,?,?,?)`, u.Username, u.Label, boolInt(u.SSHEnabled), boolInt(u.VPNEnabled), u.QuotaGB, expiry, boolInt(u.Suspended), time.Now().Unix())
+	result, err := s.db.Exec(`INSERT INTO users(username,label,ssh_enabled,vpn_enabled,quota_gb,max_connections,expires_at,suspended,created_at) VALUES(?,?,?,?,?,?,?,?,?)`, u.Username, u.Label, boolInt(u.SSHEnabled), boolInt(u.VPNEnabled), u.QuotaGB, u.MaxConnections, expiry, boolInt(u.Suspended), time.Now().Unix())
 	if err != nil {
 		return 0, err
 	}
@@ -185,7 +210,7 @@ func (s *Store) CreateUser(u User) (int64, error) {
 }
 
 func (s *Store) ListUsers() ([]User, error) {
-	rows, err := s.db.Query(`SELECT id,username,label,ssh_enabled,vpn_enabled,quota_gb,expires_at,suspended,created_at FROM users ORDER BY created_at DESC,id DESC`)
+	rows, err := s.db.Query(`SELECT id,username,label,ssh_enabled,vpn_enabled,quota_gb,max_connections,expires_at,suspended,created_at FROM users ORDER BY created_at DESC,id DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +221,7 @@ func (s *Store) ListUsers() ([]User, error) {
 		var ssh, vpn, suspended int
 		var expiry sql.NullInt64
 		var created int64
-		if err := rows.Scan(&u.ID, &u.Username, &u.Label, &ssh, &vpn, &u.QuotaGB, &expiry, &suspended, &created); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.Label, &ssh, &vpn, &u.QuotaGB, &u.MaxConnections, &expiry, &suspended, &created); err != nil {
 			return nil, err
 		}
 		u.SSHEnabled, u.VPNEnabled, u.Suspended = ssh != 0, vpn != 0, suspended != 0
@@ -212,6 +237,24 @@ func (s *Store) ListUsers() ([]User, error) {
 
 func (s *Store) SetSuspended(id int64, suspended bool) error {
 	result, err := s.db.Exec(`UPDATE users SET suspended=? WHERE id=?`, boolInt(suspended), id)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) UpdateMaxConnections(id int64, limit int) error {
+	if limit < 1 || limit > MaxAllowedConnections {
+		return fmt.Errorf("max connections must be between 1 and %d", MaxAllowedConnections)
+	}
+	result, err := s.db.Exec(`UPDATE users SET max_connections=? WHERE id=?`, limit, id)
 	if err != nil {
 		return err
 	}

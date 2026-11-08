@@ -18,12 +18,13 @@
   <div class="panel-head"><div><h2>کاربران</h2><p>ساخت دستی، تغییر وضعیت و حذف رکوردها</p></div><span class="counter">{{.Total}} حساب</span></div>
   {{if .Users}}
   <div class="table-scroll"><table>
-    <thead><tr><th>شناسه / نام</th><th>دسترسی‌ها</th><th>سهمیه</th><th>انقضا</th><th>وضعیت رکورد</th><th>عملیات</th></tr></thead>
+    <thead><tr><th>شناسه / نام</th><th>دسترسی‌ها</th><th>سقف اتصال</th><th>سهمیه</th><th>انقضا</th><th>وضعیت رکورد</th><th>عملیات</th></tr></thead>
     <tbody>
       {{range .Users}}
       <tr>
         <td><div class="user-cell"><span class="user-avatar">{{printf "%.1s" .Label}}</span><span><strong>{{.Label}}</strong><small dir="ltr">{{.Username}}</small></span></div></td>
         <td><div class="chips">{{if .SSHEnabled}}<span class="chip ssh">SSH</span>{{end}}{{if .VPNEnabled}}<span class="chip vpn">VPN</span>{{end}}</div></td>
+        <td><form class="connection-limit-form" action="/users/{{.ID}}/connections" method="post"><input type="hidden" name="csrf" value="{{$.CSRF}}"><label class="visually-hidden" for="connections-{{.ID}}">حداکثر اتصال هم‌زمان برای {{.Username}}</label><input id="connections-{{.ID}}" name="max_connections" class="small-number-input" type="number" min="1" max="1000" value="{{.MaxConnections}}" required><button class="small-button" type="submit">ثبت</button></form><small class="muted">فقط ذخیره می‌شود</small></td>
         <td>{{if eq .QuotaGB 0}}<span class="muted">بدون سقف</span>{{else}}{{.QuotaGB}} GB{{end}}</td>
         <td>{{if .ExpiresAt}}{{.ExpiresAt.Format "2006-01-02"}}{{else}}<span class="muted">بدون تاریخ</span>{{end}}</td>
         <td>{{if .Suspended}}<span class="state suspended"><i></i>تعلیق‌شده</span>{{else if .IsExpired}}<span class="state expired"><i></i>منقضی</span>{{else}}<span class="state pending"><i></i>ثبت‌شده / اتصال غیرفعال</span>{{end}}</td>
@@ -35,7 +36,7 @@
       {{end}}
     </tbody>
   </table></div>
-  <div class="table-foot"><span>دادهٔ نمایش‌داده‌شده از پایگاه‌دادهٔ محلی خوانده می‌شود.</span><span>حجم مصرف واقعی تا اتصال backend قابل‌اندازه‌گیری نیست.</span></div>
+  <div class="table-foot"><span>دادهٔ نمایش‌داده‌شده از پایگاه‌دادهٔ محلی خوانده می‌شود.</span><span>سقف اتصال و مصرف تا اتصال backend اعمال یا اندازه‌گیری نمی‌شوند.</span></div>
   {{else}}
   <div class="empty-state"><span class="empty-mark">＋</span><h3>هنوز کاربری نساخته‌اید</h3><p>از ساخت دستی کاربر شروع کنید. این نسخه رکوردها را مدیریت می‌کند و هنوز حساب اتصال واقعی صادر نمی‌کند.</p><a class="button secondary" href="/users/new">ساخت اولین کاربر</a></div>
   {{end}}

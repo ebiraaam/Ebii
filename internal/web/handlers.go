@@ -199,6 +199,8 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 		data.Notice = "رکورد کاربر ساخته شد. توجه: اتصال واقعی سرویس‌ها هنوز فعال نیست."
 	case "updated":
 		data.Notice = "وضعیت رکورد کاربر به‌روزرسانی شد."
+	case "connections":
+		data.Notice = "حداکثر اتصال هم‌زمان این حساب به‌روزرسانی شد؛ تا فعال‌شدن backend این مقدار اعمال نمی‌شود."
 	}
 	for _, u := range users {
 		if !u.Suspended && (u.ExpiresAt == nil || u.ExpiresAt.After(time.Now())) {
@@ -240,6 +242,11 @@ func (a *App) createUser(w http.ResponseWriter, r *http.Request) {
 		a.render(w, http.StatusBadRequest, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "سهمیه باید عددی بین صفر تا یک میلیون گیگابایت باشد."})
 		return
 	}
+	maxConnections, err := strconv.Atoi(strings.TrimSpace(r.FormValue("max_connections")))
+	if err != nil || maxConnections < 1 || maxConnections > store.MaxAllowedConnections {
+		a.render(w, http.StatusBadRequest, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "حداکثر اتصال هم‌زمان باید عددی بین ۱ تا ۱۰۰۰ باشد."})
+		return
+	}
 	if !usernamePattern.MatchString(username) {
 		a.render(w, http.StatusBadRequest, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "شناسه باید ۳ تا ۳۲ نویسه و با حرف کوچک انگلیسی شروع شود؛ حروف، عدد، خط تیره و زیرخط مجاز است."})
 		return
@@ -262,7 +269,7 @@ func (a *App) createUser(w http.ResponseWriter, r *http.Request) {
 		end := day.Add(24*time.Hour - time.Second)
 		expiresAt = &end
 	}
-	_, err = a.db.CreateUser(store.User{Username: username, Label: label, SSHEnabled: sshEnabled, VPNEnabled: vpnEnabled, QuotaGB: quota, ExpiresAt: expiresAt})
+	_, err = a.db.CreateUser(store.User{Username: username, Label: label, SSHEnabled: sshEnabled, VPNEnabled: vpnEnabled, QuotaGB: quota, MaxConnections: maxConnections, ExpiresAt: expiresAt})
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "unique") {
 			a.render(w, http.StatusConflict, "user_new.html", pageData{Title: "کاربر جدید", CSRF: a.csrfForRequest(w, r), Error: "این شناسه قبلاً ثبت شده است."})
@@ -304,6 +311,32 @@ func (a *App) toggleUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.NotFound(w, r)
+}
+
+func (a *App) updateMaxConnections(w http.ResponseWriter, r *http.Request) {
+	if !a.validCSRF(r) {
+		http.Error(w, "درخواست نامعتبر است", http.StatusForbidden)
+		return
+	}
+	id, ok := parsePositiveID(r.PathValue("id"))
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	limit, err := strconv.Atoi(strings.TrimSpace(r.FormValue("max_connections")))
+	if err != nil || limit < 1 || limit > store.MaxAllowedConnections {
+		http.Error(w, "حداکثر اتصال هم‌زمان باید عددی بین ۱ تا ۱۰۰۰ باشد.", http.StatusBadRequest)
+		return
+	}
+	if err := a.db.UpdateMaxConnections(id, limit); err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "به‌روزرسانی سقف اتصال انجام نشد", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/?notice=connections", http.StatusSeeOther)
 }
 
 func (a *App) deleteUser(w http.ResponseWriter, r *http.Request) {

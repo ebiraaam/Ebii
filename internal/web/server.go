@@ -61,6 +61,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /users/new", a.requireAdmin(a.newUserPage))
 	mux.HandleFunc("POST /users", a.requireAdmin(a.createUser))
 	mux.HandleFunc("POST /users/{id}/toggle", a.requireAdmin(a.toggleUser))
+	mux.HandleFunc("POST /users/{id}/connections", a.requireAdmin(a.updateMaxConnections))
 	mux.HandleFunc("POST /users/{id}/delete", a.requireAdmin(a.deleteUser))
 	mux.HandleFunc("GET /manus-routes.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

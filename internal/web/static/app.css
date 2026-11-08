@@ -562,6 +562,38 @@ tbody tr:last-child td {
 .row-actions form {
   margin: 0;
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.connection-limit-form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 4px;
+}
+.small-number-input {
+  width: 58px;
+  height: 29px;
+  border: 1px solid #dfe5e4;
+  border-radius: 6px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ink);
+  direction: ltr;
+}
+.small-number-input:focus {
+  outline: 2px solid rgba(24, 124, 120, 0.18);
+  border-color: #6ba39a;
+}
 .small-button {
   border: 1px solid #e0e6e5;
   background: #fff;

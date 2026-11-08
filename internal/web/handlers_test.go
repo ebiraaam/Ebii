@@ -71,15 +71,54 @@ func TestBrowserSetupLoginAndCreateUser(t *testing.T) {
 	}
 	userForm := url.Values{
 		"csrf": {csrfCookie.Value}, "username": {"guest_001"}, "label": {"کاربر آزمایشی"},
-		"ssh_enabled": {"on"}, "quota_gb": {"12"}, "expires_at": {""},
+		"ssh_enabled": {"on"}, "quota_gb": {"12"}, "max_connections": {"3"}, "expires_at": {""},
 	}
 	created := perform(handler, http.MethodPost, "/users", userForm, cookies)
 	if created.Code != http.StatusSeeOther {
 		t.Fatalf("POST /users status=%d body=%s", created.Code, created.Body.String())
 	}
 	users, err := db.ListUsers()
-	if err != nil || len(users) != 1 || users[0].Username != "guest_001" || !users[0].SSHEnabled || users[0].VPNEnabled {
+	if err != nil || len(users) != 1 || users[0].Username != "guest_001" || !users[0].SSHEnabled || users[0].VPNEnabled || users[0].MaxConnections != 3 {
 		t.Fatalf("user record not stored as requested: users=%+v err=%v", users, err)
+	}
+	dashboard = perform(handler, http.MethodGet, "/", nil, cookies)
+	if !strings.Contains(dashboard.Body.String(), "حداکثر اتصال هم‌زمان برای guest_001") || !strings.Contains(dashboard.Body.String(), `value="3"`) {
+		t.Fatalf("dashboard does not show the stored connection limit: %s", dashboard.Body.String())
+	}
+	updateLimit := perform(handler, http.MethodPost, "/users/"+url.PathEscape("1")+"/connections", url.Values{"csrf": {csrfCookie.Value}, "max_connections": {"5"}}, cookies)
+	if updateLimit.Code != http.StatusSeeOther {
+		t.Fatalf("POST connection limit update status=%d body=%s", updateLimit.Code, updateLimit.Body.String())
+	}
+	users, err = db.ListUsers()
+	if err != nil || len(users) != 1 || users[0].MaxConnections != 5 {
+		t.Fatalf("connection limit update was not persisted: users=%+v err=%v", users, err)
+	}
+	connectionPath := "/users/1/connections"
+	for _, boundary := range []string{"1", "1000"} {
+		response := perform(handler, http.MethodPost, connectionPath, url.Values{"csrf": {csrfCookie.Value}, "max_connections": {boundary}}, cookies)
+		if response.Code != http.StatusSeeOther {
+			t.Fatalf("boundary %s should be accepted, status=%d body=%s", boundary, response.Code, response.Body.String())
+		}
+	}
+	users, err = db.ListUsers()
+	if err != nil || len(users) != 1 || users[0].MaxConnections != 1000 {
+		t.Fatalf("upper boundary was not persisted: users=%+v err=%v", users, err)
+	}
+	invalidLimit := perform(handler, http.MethodPost, "/users/1/connections", url.Values{"csrf": {csrfCookie.Value}, "max_connections": {"1001"}}, cookies)
+	if invalidLimit.Code != http.StatusBadRequest {
+		t.Fatalf("invalid connection limit status=%d, want 400", invalidLimit.Code)
+	}
+	zeroLimit := perform(handler, http.MethodPost, connectionPath, url.Values{"csrf": {csrfCookie.Value}, "max_connections": {"0"}}, cookies)
+	if zeroLimit.Code != http.StatusBadRequest {
+		t.Fatalf("zero connection limit status=%d, want 400", zeroLimit.Code)
+	}
+	badCSRF := perform(handler, http.MethodPost, connectionPath, url.Values{"csrf": {"invalid-token"}, "max_connections": {"2"}}, cookies)
+	if badCSRF.Code != http.StatusForbidden {
+		t.Fatalf("invalid CSRF token status=%d, want 403", badCSRF.Code)
+	}
+	users, err = db.ListUsers()
+	if err != nil || len(users) != 1 || users[0].MaxConnections != 1000 {
+		t.Fatalf("invalid requests changed the connection limit: users=%+v err=%v", users, err)
 	}
 
 	manifest := perform(handler, http.MethodGet, "/manus-routes.json", nil, nil)
