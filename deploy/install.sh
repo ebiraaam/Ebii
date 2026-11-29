@@ -107,6 +107,11 @@ else
   fi
 fi
 
+if [[ ! -f "${SCRIPT_DIR}/install-xray.sh" ]]; then
+  die "helper نصب Xray کنار نصب‌کننده پیدا نشد: ${SCRIPT_DIR}/install-xray.sh"
+fi
+bash "${SCRIPT_DIR}/install-xray.sh"
+
 if ! getent group "$SERVICE_USER" >/dev/null 2>&1; then
   groupadd --system "$SERVICE_USER"
 fi
@@ -156,4 +161,5 @@ if [[ -f "${DATA_DIR}/bootstrap-token" ]]; then
 else
   log "پیکربندی مدیر از قبل وجود دارد؛ برای ورود به /login بروید."
 fi
-log "این بسته فقط پنل مدیریتی را نصب می‌کند؛ حساب واقعی SSH/VPN، تونل، quota enforcement یا firewall ایجاد نمی‌کند."
+log "Xray با دو inbound REALITY مستقل نصب شد؛ هیچ UUID یا کاربر پنل با Xray sync نشده است."
+log "این نسخه حساب SSH تونلی نمی‌سازد و quota/انقضا/تعداد اتصال پنل را روی ترافیک اعمال نمی‌کند؛ firewall نیز تغییر نکرده است."
